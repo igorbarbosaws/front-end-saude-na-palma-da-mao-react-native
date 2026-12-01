@@ -137,9 +137,9 @@ Fluxo de dependência: `screens` → `services` → `core/http`. Só `core/http.
 
 | Perfil | E-mail | Senha |
 |---|---|---|
-| Paciente | _preencher_ | _preencher_ |
-| Profissional | _preencher_ | _preencher_ |
-| Administrador | _preencher_ | _preencher_ |
+| Paciente | _severina@severina.com_ | _12345678_ |
+| Profissional | _clebermaciel@clebermaciel.com_ | _04568828473_ |
+| Administrador | _admin@admin.com_ | _admin12345_ |
 
 ## Licença
 
