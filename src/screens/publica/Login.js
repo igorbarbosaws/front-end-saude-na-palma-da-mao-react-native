@@ -67,7 +67,6 @@ export default function Login({ navigation, route }) {
 
       {!!erro && <Alerta>{erro}</Alerta>}
       <Botao titulo={ocupado ? "Entrando..." : "Entrar"} onPress={entrar} ocupado={ocupado} />
-      <Botao titulo="Entrar com o Google" variante="contorno" onPress={() => embreve("Entrar com o Google")} style={{ marginTop: espaco.m }} />
 
       {/* Só paciente se cadastra sozinho; profissional e administrador são criados pelo administrador. */}
       {(!perfil || perfil.tipo === PERFIS.PACIENTE) && (
