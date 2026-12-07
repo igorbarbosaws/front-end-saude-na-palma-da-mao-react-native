@@ -26,6 +26,12 @@ export default function PreTriagemResultado({ navigation, route }) {
     if (principal && !idEspecialidade) triagemService.acharEspecialidade(principal).then(setIdEspecialidade);
   }, [principal, idEspecialidade]);
 
+  // Abre a lista de clínicas já filtrada pela especialidade indicada (resolve o id na hora, se ainda não tiver chegado).
+  async function verClinicas() {
+    const id = idEspecialidade ?? (await triagemService.acharEspecialidade(principal));
+    navigation.navigate("Clinicas", { idEspecialidade: id ?? undefined });
+  }
+
   if (!resultado || !principal) return null;
 
   return (
@@ -56,7 +62,7 @@ export default function PreTriagemResultado({ navigation, route }) {
 
       {resultado.urgente && <Alerta>{MENSAGEM_URGENCIA}</Alerta>}
 
-      <Botao titulo="Ver clínicas" onPress={() => navigation.navigate("Clinicas")} />
+      <Botao titulo="Ver clínicas" onPress={verClinicas} />
       <Botao titulo="Agendar atendimento" variante="contorno" style={{ marginTop: 12 }}
         onPress={() => navigation.navigate("Agendamento", { idEspecialidade: idEspecialidade ?? undefined, idPreTriagem: idPreTriagem ?? undefined })} />
       <Botao titulo="Refazer triagem" variante="contorno" style={{ marginTop: 12 }} onPress={() => navigation.replace("PreTriagem")} />
