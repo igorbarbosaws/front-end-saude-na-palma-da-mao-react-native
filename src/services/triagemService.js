@@ -1,20 +1,22 @@
-// Pré-triagem inteligente: conversa com a TrIA (IA no back-end) e orientação de especialidades.
+// Pré-triagem inteligente: a TrIA analisa o relato do paciente no back-end (Groq) e indica a especialidade.
 //
-// CONTRATO COM O BACK-END (combinar com o Edson):
-//   POST /pre-triagem/conversar
-//     corpo:   { id_paciente, id_pre_triagem|null, mensagem, contexto|null }
-//              contexto = { sintomas: ["febre","dor"], regiao, duracao, intensidade (1 a 5), complemento }
-//     resposta: { id_pre_triagem, resposta, concluida, resultado? }
-//              resultado = { urgente, orientacao, especialidades: [{ id_especialidade?, nome, motivo? }] }
-//   O servidor guarda a conversa e o resultado ligados ao paciente (persistência exigida no enunciado).
+// CONTRATO REAL COM O BACK-END (rota que já existe, módulo "Pré-triagens com IA"):
+//   POST /pre-triagens/ia   (exige token)
+//     corpo:    { id_paciente, descricao_sintomas, duracao_sintomas (até 60 letras), intensidade (número) }
+//     resposta: { id_triagem, id_paciente, resultadoIA: { id_especialidade_sugerida, resumo_ia },
+//                 especialidadeValida: { id_especialidade, nome }, disponibilidadesCompativeis: [...] }
+//   O servidor salva a pré-triagem ligada ao paciente. Ele não conversa (uma análise por relato) e não avalia
+//   urgência: a urgência continua sendo detectada aqui no app, pelos alertas de core/triagem.js.
 //
-// ENQUANTO O ENDPOINT NÃO EXISTE (404/405/501) o app usa as regras locais de core/triagem.js, para a demonstração
-// continuar funcionando. Quando o endpoint estiver no ar, nada muda no app: ele passa a usar a IA sozinho.
+// SE A IA FALHAR (rota fora do ar, erro 5xx, sem especialidade com horário livre ou IA sem resposta válida)
+// o app usa as regras locais de core/triagem.js, para a demonstração continuar funcionando.
 import { http, ApiError } from "../core/http.js";
 import { orientar, PADRAO_DA_AREA } from "../core/triagem.js";
 import { especialidadeService } from "./especialidadeService.js";
 
 const SEM_ENDPOINT = [404, 405, 501];
+const falhouNoServidor = (e) => e instanceof ApiError && (SEM_ENDPOINT.includes(e.status) || e.status >= 500);
+const ORIENTACAO_PADRAO = "Esta é uma orientação inicial e não substitui a avaliação de um profissional de saúde.";
 const ROTULO_AREA = { ORTOPEDIA: "Ortopedia", FISIOTERAPIA: "Fisioterapia" };
 
 export const SINTOMAS = [
@@ -48,20 +50,20 @@ export function contextoParaTexto(ctx) {
   return partes.join("; ") + (partes.length ? "." : "");
 }
 
-function normalizarResposta(r) {
-  const res = r.resultado;
+// Resposta da rota /pre-triagens/ia -> formato que o chat e a tela de resultado usam.
+function normalizarRespostaIA(r, relato) {
+  const esp = r.especialidadeValida;
+  const resumo = String(r.resultadoIA?.resumo_ia ?? "").trim();
   return {
-    idPreTriagem: r.id_pre_triagem ?? null,
-    resposta: String(r.resposta ?? ""),
-    concluida: r.concluida === true,
+    idPreTriagem: r.id_triagem != null ? Number(r.id_triagem) : null,
+    resposta: `Obrigada por contar. Pelo que você descreveu, a especialidade indicada é ${esp.nome}. Toque em "Ver resultado".`,
+    concluida: true,
     origem: "ia",
-    resultado: res
-      ? {
-          urgente: res.urgente === true,
-          orientacao: res.orientacao ?? "",
-          especialidades: (res.especialidades ?? []).map((e) => ({ id: e.id_especialidade != null ? Number(e.id_especialidade) : null, nome: e.nome, motivo: e.motivo ?? "" })),
-        }
-      : null,
+    resultado: {
+      urgente: orientar({ texto: relato }).urgente,
+      orientacao: ORIENTACAO_PADRAO,
+      especialidades: [{ id: Number(esp.id_especialidade), nome: esp.nome, motivo: resumo ? `Resumo do seu relato: ${resumo}` : "" }],
+    },
   };
 }
 
@@ -77,24 +79,37 @@ function respostaLocal({ mensagem, contexto, textosAnteriores = [] }) {
     resposta: "Obrigada por contar. Já tenho o que preciso para uma primeira orientação. Toque em \"Ver resultado\".",
     resultado: {
       urgente,
-      orientacao: "Esta é uma orientação inicial e não substitui a avaliação de um profissional de saúde.",
+      orientacao: ORIENTACAO_PADRAO,
       especialidades: [{ id: null, nome: ROTULO_AREA[area], motivo: "Indicada pelos sintomas que você descreveu." }],
     },
   };
 }
 
 export const triagemService = {
-  // Envia uma mensagem do paciente e devolve a resposta da TrIA.
-  // `textosAnteriores` só é usado pelo plano B (o servidor já guarda o histórico).
-  async conversar({ idPaciente, idPreTriagem = null, mensagem, contexto = null, textosAnteriores = [] }) {
+  // Envia o relato do paciente para a IA do back-end e devolve a resposta da TrIA.
+  // O back-end analisa o relato inteiro de uma vez: juntamos o que o paciente já disse com a mensagem nova.
+  // `idPreTriagem` não é usado (cada análise cria uma pré-triagem nova); fica só para o chat não precisar mudar.
+  async conversar({ idPaciente, mensagem, contexto = null, textosAnteriores = [] }) {
+    const partes = [contextoParaTexto(contexto), ...textosAnteriores, mensagem].map((t) => String(t ?? "").trim()).filter(Boolean);
+    const relato = [...new Set(partes)].join(" ").slice(0, 1500);
+
+    // Sem paciente ligado à conta não dá para salvar a pré-triagem: usa as regras locais.
+    if (!Number(idPaciente)) return respostaLocal({ mensagem, contexto, textosAnteriores });
+
     try {
-      const r = await http("/pre-triagem/conversar", {
+      const r = await http("/pre-triagens/ia", {
         method: "POST",
-        body: { id_paciente: Number(idPaciente), id_pre_triagem: idPreTriagem, mensagem, contexto },
+        body: {
+          id_paciente: Number(idPaciente),
+          descricao_sintomas: relato,
+          duracao_sintomas: contexto?.duracao ? String(contexto.duracao).slice(0, 60) : null,
+          intensidade: contexto?.intensidade ?? null,
+        },
       });
-      return normalizarResposta(r);
+      if (!r?.especialidadeValida) return respostaLocal({ mensagem, contexto, textosAnteriores });
+      return normalizarRespostaIA(r, relato);
     } catch (e) {
-      if (!(e instanceof ApiError) || !SEM_ENDPOINT.includes(e.status)) throw e;
+      if (!falhouNoServidor(e)) throw e;
       return respostaLocal({ mensagem, contexto, textosAnteriores });
     }
   },

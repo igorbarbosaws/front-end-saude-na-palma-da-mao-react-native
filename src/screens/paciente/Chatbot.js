@@ -59,7 +59,7 @@ export default function Chatbot({ navigation, route }) {
         idPaciente: usuario?.idPaciente,
         idPreTriagem,
         mensagem: msg,
-        contexto: comContexto ? contexto : null,
+        contexto, // sempre junto: a duração e a intensidade do formulário valem para todas as mensagens
         textosAnteriores: textosDoUsuario,
       });
       if (r.idPreTriagem) setIdPreTriagem(r.idPreTriagem);
@@ -141,15 +141,15 @@ export default function Chatbot({ navigation, route }) {
 
         <View style={{ flexDirection: "row", alignItems: "flex-end", padding: espaco.p + 4, borderTopWidth: 1, borderTopColor: c.borda, backgroundColor: c.superficie }}>
           <TextInput
-            accessibilityLabel="Digite o que está sentindo"
+            accessibilityLabel="Digite ou fale o que está sentindo. Use o microfone do seu teclado."
             value={texto}
             onChangeText={setTexto}
-            placeholder="Digite o que está sentindo..."
+            placeholder={"Digite ou fale o que está sentindo\n(Use o microfone do seu teclado)"}
             placeholderTextColor={c.textoSuave}
             multiline
             maxLength={LIMITE}
             editable={!enviando}
-            style={{ flex: 1, maxHeight: 120, minHeight: ALVO_MINIMO, borderWidth: 1.5, borderColor: c.borda, borderRadius: raio, paddingHorizontal: 14, paddingTop: 12, fontSize: fonte.corpo * e, color: c.texto, backgroundColor: c.fundo }}
+            style={{ flex: 1, maxHeight: 120, minHeight: ALVO_MINIMO + 24, borderWidth: 1.5, borderColor: c.borda, borderRadius: raio, paddingHorizontal: 14, paddingTop: 12, fontSize: fonte.corpo * e, color: c.texto, backgroundColor: c.fundo }}
           />
           <Pressable
             accessibilityRole="button"

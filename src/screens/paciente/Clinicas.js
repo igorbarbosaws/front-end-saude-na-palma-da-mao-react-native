@@ -4,27 +4,39 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BarraTopo, Tela } from "../../components/ui.js";
-import { Cartao, Estado, Selo } from "../../components/comum.js";
+import { Cartao, Chip, Estado, Selo } from "../../components/comum.js";
 import Busca from "../../components/Busca.js";
 import { useCarregar } from "../../hooks/useCarregar.js";
 import { carregarCatalogo, nomesDasEspecialidades } from "../../core/catalogo.js";
 import { normalizar } from "../../core/triagem.js";
 import { fonte, useEscala, useTema } from "../../theme.js";
 
-export default function Clinicas({ navigation }) {
+// Se chegar `idEspecialidade` (vindo do resultado da triagem), mostra só as clínicas ativas que atendem essa especialidade.
+export default function Clinicas({ navigation, route }) {
   const c = useTema();
   const e = useEscala();
   const [texto, setTexto] = useState("");
+  const [idEspecialidade, setIdEspecialidade] = useState(Number(route?.params?.idEspecialidade) || null);
   const { dados: cat, carregando, erro, recarregar } = useCarregar(() => carregarCatalogo({ incluirInativos: true }), []);
 
   const alvo = normalizar(texto);
-  const itens = (cat?.clinicas ?? []).filter((x) => !alvo || normalizar(`${x.nome} ${x.endereco}`).includes(alvo));
+  const especialidade = idEspecialidade ? cat?.especialidadePorId.get(idEspecialidade) : null;
+  const idsDaEspecialidade = new Set((cat?.clinEsp ?? []).filter((x) => x.idEspecialidade === idEspecialidade).map((x) => x.idClinica));
+  const itens = (cat?.clinicas ?? [])
+    .filter((x) => !especialidade || (x.ativo && idsDaEspecialidade.has(x.id)))
+    .filter((x) => !alvo || normalizar(`${x.nome} ${x.endereco}`).includes(alvo));
 
   return (
     <Tela>
       <BarraTopo titulo="Clínicas" onVoltar={() => navigation.goBack()} />
       <Busca placeholder="Buscar clínica..." valor={texto} aoDigitar={setTexto} />
-      <Estado carregando={carregando} erro={erro} onTentar={recarregar} vazio={itens.length === 0} textoVazio="Nenhuma clínica encontrada." iconeVazio="business-outline">
+      {!!especialidade && (
+        <View style={{ flexDirection: "row", marginBottom: 4 }}>
+          <Chip rotulo={`${especialidade.nome}  ✕  Ver todas`} ativo onPress={() => setIdEspecialidade(null)} />
+        </View>
+      )}
+      <Estado carregando={carregando} erro={erro} onTentar={recarregar} vazio={itens.length === 0}
+        textoVazio={especialidade ? `Nenhuma clínica com ${especialidade.nome} no momento.` : "Nenhuma clínica encontrada."} iconeVazio="business-outline">
         {itens.map((cl) => {
           const ids = cat.clinEsp.filter((x) => x.idClinica === cl.id).map((x) => x.idEspecialidade);
           const esp = nomesDasEspecialidades(cat, ids);

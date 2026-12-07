@@ -60,7 +60,7 @@ export default function PreTriagem({ navigation }) {
       </Secao>
 
       <Campo rotulo="Informações complementares (opcional)" value={complemento} onChangeText={setComplemento} multiline numberOfLines={4} maxLength={500}
-        placeholder="Ex.: comecei a sentir depois de uma queda" inputStyle={{ minHeight: 110, textAlignVertical: "top", paddingTop: 12 }} />
+        placeholder={"Digite ou fale o que está sentindo\n(Use o microfone do seu teclado)"} inputStyle={{ minHeight: 110, textAlignVertical: "top", paddingTop: 12 }} />
 
       {!pronto && <Alerta tipo="aviso">Marque pelo menos um sintoma ou escreva algo para continuar.</Alerta>}
       <Botao titulo="Continuar com a TrIA" onPress={continuar} desabilitado={!pronto} />
