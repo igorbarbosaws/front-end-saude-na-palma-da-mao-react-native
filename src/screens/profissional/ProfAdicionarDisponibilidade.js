@@ -1,4 +1,4 @@
-// Adicionar disponibilidade: data (um dos próximos 5 dias úteis), início e fim. Parâmetro opcional: { data: "AAAA-MM-DD" }.
+// Adicionar disponibilidade: data (dias úteis, de 5 em 5 até cerca de 12 semanas), início e fim. Parâmetros opcionais: { data: "AAAA-MM-DD", pagina }.
 // Regras (as mesmas do site): início < fim, janela mínima de 30 min, sem sobreposição com outra janela do mesmo dia.
 import { useState } from "react";
 import { View } from "react-native";
@@ -10,16 +10,22 @@ import { profissionalService } from "../../services/profissionalService.js";
 import { disponibilidadeService } from "../../services/disponibilidadeService.js";
 import { dataCurta, hojeISO } from "../../core/datetime.js";
 import { emMinutos, formatarHoraDigitada, horaValida, isoLocal } from "./_formatos.js";
-import { proximosDiasUteis } from "./ProfDisponibilidade.js";
+import Paginador, { diasUteisDaPagina } from "./_paginador.js";
 
 const DURACAO_PADRAO_MIN = 30;
 
 export default function ProfAdicionarDisponibilidade({ navigation, route }) {
   const { usuario } = useSessao();
   const { ocupado, executar } = useAcao();
-  const dias = proximosDiasUteis().map(isoLocal);
-  const inicial = dias.includes(route.params?.data) ? route.params.data : dias[0];
-  const [data, setData] = useState(inicial);
+  const [pagina, setPagina] = useState(Number(route.params?.pagina) || 0);
+  const dias = diasUteisDaPagina(pagina).map(isoLocal);
+  const [data, setData] = useState(dias.includes(route.params?.data) ? route.params.data : dias[0]);
+
+  // Ao trocar de página, seleciona o primeiro dia dela.
+  function mudarPagina(nova) {
+    setPagina(nova);
+    setData(diasUteisDaPagina(nova).map(isoLocal)[0]);
+  }
   const [ini, setIni] = useState("");
   const [fim, setFim] = useState("");
   const [erroForm, setErroForm] = useState("");
@@ -52,6 +58,7 @@ export default function ProfAdicionarDisponibilidade({ navigation, route }) {
       <BarraTopo titulo="Adicionar disponibilidade" onVoltar={() => navigation.goBack()} />
       <Estado carregando={carregando && !dados} erro={!dados ? erro : ""} onTentar={recarregar} vazio={dados && !dados.vinculo} textoVazio="Seu cadastro ainda não está vinculado a uma clínica. Procure a administração.">
         <Texto suave style={{ marginBottom: 8 }}>Escolha o dia:</Texto>
+        <Paginador pagina={pagina} aoMudar={mudarPagina} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 12 }}>
           {dias.map((d) => <Chip key={d} rotulo={dataCurta(d).slice(0, 5)} ativo={data === d} onPress={() => setData(d)} />)}
         </View>
