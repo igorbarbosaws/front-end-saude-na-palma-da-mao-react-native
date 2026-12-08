@@ -1,4 +1,4 @@
-// Disponibilidade do profissional: próximos 5 dias úteis, com os horários configurados e remoção.
+// Disponibilidade do profissional: dias úteis de 5 em 5 (com "Anteriores/Próximos" até cerca de 12 semanas), horários configurados e remoção.
 // Adicionar horário abre a tela ProfAdicionarDisponibilidade (parâmetro opcional { data }).
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -11,20 +11,13 @@ import { profissionalService } from "../../services/profissionalService.js";
 import { disponibilidadeService } from "../../services/disponibilidadeService.js";
 import { formatarDataLonga } from "../../core/datetime.js";
 import { isoLocal, maiuscula } from "./_formatos.js";
+import Paginador, { diasUteisDaPagina } from "./_paginador.js";
 import { ALVO_MINIMO, fonte, useEscala, useTema } from "../../theme.js";
 
 const NOMES = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 
-// Próximos 5 dias úteis, começando em hoje (se for dia útil).
-export function proximosDiasUteis() {
-  const lista = [];
-  const d = new Date();
-  while (lista.length < 5) {
-    if (d.getDay() !== 0 && d.getDay() !== 6) lista.push(new Date(d));
-    d.setDate(d.getDate() + 1);
-  }
-  return lista;
-}
+// Próximos 5 dias úteis, começando em hoje (se for dia útil). Mantida para quem importa daqui.
+export const proximosDiasUteis = (pagina = 0) => diasUteisDaPagina(pagina);
 
 export default function ProfDisponibilidade({ navigation }) {
   const c = useTema();
@@ -33,7 +26,8 @@ export default function ProfDisponibilidade({ navigation }) {
   const { ocupado, executar } = useAcao();
   const [remover, setRemover] = useState(null);
   const [msg, setMsg] = useState(null);
-  const dias = proximosDiasUteis();
+  const [pagina, setPagina] = useState(0);
+  const dias = diasUteisDaPagina(pagina);
 
   const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     const vinculos = (await profissionalService.listarVinculos()).filter((v) => v.idProfissional === usuario?.idProfissional);
@@ -65,6 +59,7 @@ export default function ProfDisponibilidade({ navigation }) {
       {msg && <Alerta tipo={msg.tipo}>{msg.texto}</Alerta>}
 
       <Estado carregando={carregando && !dados} erro={!dados ? erro : ""} onTentar={recarregar} vazio={dados && !dados.vinculo} textoVazio="Seu cadastro ainda não está vinculado a uma clínica. Procure a administração." iconeVazio="business-outline">
+        {dados?.vinculo && <Paginador pagina={pagina} aoMudar={setPagina} />}
         {dados?.vinculo && dias.map((d) => {
           const data = isoLocal(d);
           const faixas = dados.janelas.filter((j) => j.data === data);
@@ -75,7 +70,7 @@ export default function ProfDisponibilidade({ navigation }) {
                   <Text accessibilityRole="header" style={{ color: c.texto, fontSize: fonte.corpo * e, fontWeight: "700" }}>{NOMES[d.getDay()]}</Text>
                   <Text style={{ color: c.textoSuave, fontSize: fonte.pequena * e }}>{formatarDataLonga(data)}</Text>
                 </View>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Adicionar horário em ${NOMES[d.getDay()]}`} onPress={() => navigation.navigate("ProfAdicionarDisponibilidade", { data })}
+                <Pressable accessibilityRole="button" accessibilityLabel={`Adicionar horário em ${NOMES[d.getDay()]}`} onPress={() => navigation.navigate("ProfAdicionarDisponibilidade", { data, pagina })}
                   style={{ width: ALVO_MINIMO, height: ALVO_MINIMO, borderRadius: ALVO_MINIMO / 2, backgroundColor: c.primaria, alignItems: "center", justifyContent: "center" }}>
                   <Ionicons name="add" size={26} color={c.sobrePrimaria} />
                 </Pressable>
@@ -101,7 +96,7 @@ export default function ProfDisponibilidade({ navigation }) {
             </Cartao>
           );
         })}
-        {dados?.vinculo && <Botao titulo="Adicionar horário" onPress={() => navigation.navigate("ProfAdicionarDisponibilidade", {})} style={{ marginTop: 4 }} />}
+        {dados?.vinculo && <Botao titulo="Adicionar horário" onPress={() => navigation.navigate("ProfAdicionarDisponibilidade", { pagina })} style={{ marginTop: 4 }} />}
       </Estado>
 
       <Confirmar visivel={!!remover} titulo="Remover horário?" mensagem="Remover este horário de atendimento?" textoOk="Remover" textoVoltar="Voltar" perigo ocupado={ocupado} onConfirmar={confirmarRemocao} onCancelar={() => setRemover(null)} />
